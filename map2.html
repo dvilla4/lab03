@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>COVID-19 Cases (2020)</title>
+  <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans&display=swap" rel="stylesheet">
+  <link href="https://api.mapbox.com/mapbox-gl-js/v2.8.1/mapbox-gl.css" rel="stylesheet">
+  <script src="https://api.mapbox.com/mapbox-gl-js/v2.8.1/mapbox-gl.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+    }
+
+    #map {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 100%;
+    }
+
+    /* the layout of the legend panel */
+    #legend {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 130px;
+      background: #fff;
+      margin-right: 20px;
+      margin-bottom: 40px;
+      padding: 10px 20px 10px 10px;
+      border-radius: 3px;
+      text-align: center;
+      font-family: 'Open Sans', sans-serif;
+    }
+
+    /* each line for a break */
+    .break {
+      position: relative;
+      margin: 0px;
+      padding: 0px;
+    }
+
+    /* basic style for a dot/circle */
+    .dot {
+      display: inline-block;
+      margin-top: 5px;
+      border-radius: 50%;
+      opacity: 0.6;
+    }
+
+    /* the label for the dot */
+    .dot-label {
+      position: absolute;
+      top: 0;
+      right: 0;
+      font-style: italic;
+    }
+
+    /* the text color of a hyper link */
+    a {
+      color: black
+    }
+  </style>
+</head>
+
+<body>
+  <div id="map"></div>
+  <div id="legend"></div>
+
+  <script>
+    mapboxgl.accessToken =
+      'pk.eyJ1IjoiZHZpbGxhNCIsImEiOiJjbWt4bWV4cjQwYmMwM2RvaGV0djVuNnc5In0.dFzOaM3JOKFZQOUO-CCEKQ';
+
+    let map = new mapboxgl.Map({
+      container: 'map',
+      style: 'mapbox://styles/mapbox/dark-v10',
+      center: [-98.5, 39.5],
+      zoom: 3.4,
+      minZoom: 2
+    });
+
+    // proportional symbol breaks + sizes
+    const grades = [1000, 10000, 50000, 200000];
+    const radii = [2, 6, 12, 22];
+    const symbolColor = '#ffcc00';
+
+    map.on('load', () => {
+      // try Albers projection
+      try { map.setProjection('albers'); } catch (e) {}
+
+      map.addSource('covid-counts', {
+        type: 'geojson',
+        data: 'assets/us-covid-2020-counts.json'
+      });
+
+      map.addLayer({
+        id: 'cases-point',
+        type: 'circle',
+        source: 'covid-counts',
+        paint: {
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['to-number', ['get', 'cases']],
+            0, 0,
+            grades[0], radii[0],
+            grades[1], radii[1],
+            grades[2], radii[2],
+            grades[3], radii[3]
+          ],
+          'circle-color': symbolColor,
+          'circle-opacity': 0.65,
+          'circle-stroke-color': 'black',
+          'circle-stroke-width': 0.8
+        }
+      });
+
+      // click to view popup
+      map.on('click', 'cases-point', (event) => {
+        const p = event.features[0].properties;
+        new mapboxgl.Popup()
+          .setLngLat(event.features[0].geometry.coordinates)
+          .setHTML(
+            `<strong>${p.county}, ${p.state}</strong><br>` +
+            `<strong>Cases:</strong> ${Number(p.cases).toLocaleString()}<br>` +
+            `<strong>Deaths:</strong> ${Number(p.deaths).toLocaleString()}`
+          )
+          .addTo(map);
+      });
+
+      map.on('mouseenter', 'cases-point', () => map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'cases-point', () => map.getCanvas().style.cursor = '');
+    });
+
+    // ===== Legend (same labels array + dot style) =====
+    const legend = document.getElementById('legend');
+    var labels = ['<strong>Cases</strong>'], vbreak;
+
+    for (var i = 0; i < grades.length; i++) {
+      vbreak = grades[i];
+      dot_radii = 2 * radii[i];
+      labels.push(
+        '<p class="break"><i class="dot" style="background:' + symbolColor + '; width: ' + dot_radii +
+        'px; height: ' + dot_radii + 'px; "></i> <span class="dot-label" style="top: ' + dot_radii / 2 + 'px;">' +
+        vbreak.toLocaleString() + '</span></p>'
+      );
+    }
+
+    const source =
+      '<p style="text-align: right; font-size:10pt">Source: NYT / ACS / Census</p>';
+
+    legend.innerHTML = labels.join('') + source;
+  </script>
+
+</body>
+
+</html>
